@@ -2,10 +2,7 @@ import {
   RequestValidator,
   requestValidator,
 } from "@/helpers/server/serverFunctions";
-import {
-  MOCK_AMADO_EVENTS,
-  type AmadoEvent,
-} from "@/helpers/server/amado/mockEvents";
+import type { AmadoEvent } from "@/helpers/server/amado/types";
 import {
   AMADO_FORCE_COOLDOWN_MS,
   getAmadoEvents,
@@ -41,9 +38,9 @@ export interface AmadoEventWithLocal extends AmadoEvent {
 
 export interface AmadoEventsReadResult {
   events: AmadoEventWithLocal[];
-  // ISO-8601 of the last successful upstream pull, or null when serving the
-  // bundled mock (cold-start fallback). Drives the "last synced" freshness
-  // label in the admin manager.
+  // ISO-8601 of the last successful upstream pull, or null when Amado could
+  // not be reached on a cold cache (events is then empty). Drives the "last
+  // synced" freshness label in the admin manager.
   fetched_at: string | null;
   // Server-enforced minimum gap between forced refreshes. The client derives
   // the 새로고침 button's countdown from fetched_at + this, so the UI and the
@@ -56,15 +53,16 @@ export const GET = async (queryParams: AmadoEventsReadProps) => {
     await requestValidator([RequestValidator.Admin], queryParams);
 
     // Live fetch from the Amado API (cached in-process; see amadoApi.ts for
-    // the TTL/cooldown split). Falls back to the bundled sample list only on a
-    // cold-start failure so the admin page and local dev still work when the
-    // upstream is unreachable.
+    // the TTL/cooldown split). A transient failure serves the last-good
+    // snapshot; a cold-start failure yields an empty list (never fake data —
+    // admins must only see events that really exist on Amado).
     let events: AmadoEvent[];
     let liveOk = true;
     try {
       events = await getAmadoEvents(queryParams.force === true);
-    } catch {
-      events = MOCK_AMADO_EVENTS;
+    } catch (err) {
+      console.error("[amado] event list fetch failed:", err);
+      events = [];
       liveOk = false;
     }
 
@@ -119,9 +117,9 @@ export const GET = async (queryParams: AmadoEventsReadProps) => {
         return { ...e, local_post: t ? stub(t) : null };
       });
 
-      // Recovery + reconciliation only make sense against a real feed. On the
-      // rare cold-start fallback to mock we can't tell which events truly left
-      // the feed, so we skip both rather than mislabel every post as expired.
+      // Recovery + reconciliation only make sense against a real feed. When the
+      // fetch failed we can't tell which events truly left the feed, so we
+      // skip both rather than mislabel every post as expired.
       if (liveOk) {
         // Posts whose source event is gone from the live feed — reconstruct a
         // card from the thread (with its last-known deadline) so they stay in
@@ -138,7 +136,7 @@ export const GET = async (queryParams: AmadoEventsReadProps) => {
             thumbnail_url: null,
             detail_url: `https://playamado.com/events/${t.amado_event_id}`,
             status: "resolved",
-            volume_krw: null,
+            volume_amdc: null,
             local_post: stub(t),
             archived: true,
           });

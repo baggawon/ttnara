@@ -77,11 +77,10 @@ const POST_STATE_FILTERS: { value: PostStateFilter; label: string }[] = [
   { value: "created", label: "작성됨" },
 ];
 
-const formatVolume = (krw: number | null): string => {
-  if (krw == null) return "-";
-  if (krw >= 100_000_000) return `${(krw / 100_000_000).toFixed(1)}억 원`;
-  if (krw >= 10_000) return `${Math.round(krw / 10_000).toLocaleString()}만 원`;
-  return `${krw.toLocaleString()}원`;
+// Amado volume is in AMDC (1 AMDC = 1 USDT), not KRW.
+const formatVolume = (amdc: number | null): string => {
+  if (amdc == null) return "-";
+  return `${amdc.toLocaleString(undefined, { maximumFractionDigits: 2 })} AMDC`;
 };
 
 export const FeaturedManager = ({
@@ -214,9 +213,9 @@ export const FeaturedManager = ({
       if (!result) {
         toast({ id: "이벤트를 불러오지 못했습니다.", type: "error" });
       } else if (result.fetched_at == null) {
-        // Server fell back to the bundled sample — the live re-fetch failed.
+        // Amado unreachable on a cold cache — the server returned no events.
         toast({
-          id: "실시간 이벤트를 불러오지 못해 샘플을 표시합니다.",
+          id: "Amado에서 이벤트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
           type: "error",
         });
       } else {
@@ -297,7 +296,7 @@ export const FeaturedManager = ({
             ) : (
               status === "success" && (
                 <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                  실시간 데이터 없음 (샘플 표시 중)
+                  Amado 연결 실패 (이벤트 없음)
                 </span>
               )
             )}
@@ -571,7 +570,7 @@ const EventCard = ({
         </div>
 
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>거래액 {formatVolume(event.volume_krw)}</span>
+          <span>거래액 {formatVolume(event.volume_amdc)}</span>
         </div>
 
         <div className="flex items-center gap-2 pt-1 mt-auto">
