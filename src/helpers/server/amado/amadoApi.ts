@@ -67,7 +67,10 @@ const amadoFetch = async <T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    const res = await fetch(url, {
+      signal: controller.signal,
+      cache: "no-store",
+    });
     if (!res.ok) {
       throw new Error(`Amado ${path} → HTTP ${res.status}`);
     }
@@ -85,7 +88,9 @@ const fetchMarketsByEvent = async (): Promise<Map<string, RawMarket[]>> => {
   const byEvent = new Map<string, RawMarket[]>();
   let cursor: string | null = null;
   for (let page = 0; page < MARKETS_MAX_PAGES; page++) {
-    const params: Record<string, string> = { limit: String(MARKETS_PAGE_LIMIT) };
+    const params: Record<string, string> = {
+      limit: String(MARKETS_PAGE_LIMIT),
+    };
     if (cursor) params.cursor = cursor;
     const data = await amadoFetch<MarketsPage>("markets", params);
     for (const m of data.items ?? []) {
@@ -133,10 +138,16 @@ const aggregateMarkets = (
   let volume = 0;
   let hasVolume = false;
   for (const m of markets) {
-    if (m.settlementAt && (!latestSettlement || m.settlementAt > latestSettlement)) {
+    if (
+      m.settlementAt &&
+      (!latestSettlement || m.settlementAt > latestSettlement)
+    ) {
       latestSettlement = m.settlementAt;
     }
-    if (m.tradingEndDate && (!latestTradingEnd || m.tradingEndDate > latestTradingEnd)) {
+    if (
+      m.tradingEndDate &&
+      (!latestTradingEnd || m.tradingEndDate > latestTradingEnd)
+    ) {
       latestTradingEnd = m.tradingEndDate;
     }
     if (typeof m.totalVolume === "number") {
